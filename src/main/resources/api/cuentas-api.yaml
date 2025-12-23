@@ -1,0 +1,335 @@
+openapi: 3.0.3
+
+info:
+  title: Cuentas API
+  description: API para la gestión de clientes y cuentas bancarias
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: Servidor local de desarrollo
+
+tags:
+  - name: Clientes
+    description: Operaciones relacionadas con clientes
+  - name: Cuentas
+    description: Operaciones relacionadas con cuentas bancarias
+
+paths:
+
+  /clientes:
+    get:
+      tags:
+        - Clientes
+      description: Devuelve la lista de todos los clientes con sus datos personales y las cuentas bancarias asociadas.
+      summary: Obtiene clientes y sus cuentas.
+      operationId: obtenerClientes
+      responses:
+        '200':
+          description: Lista de clientes obtenida correctamente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClienteResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /clientes/mayores-de-edad:
+    get:
+      tags:
+        - Clientes
+      description: Devuelve la lista de clientes cuya edad es mayor o igual a 18 años.
+      summary: Obtiene clientes mayores de edad.
+      operationId: obtenerClientesMayoresDeEdad
+      responses:
+        '200':
+          description: Lista de clientes mayores de edad obtenida correctamente.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClienteResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /clientes/con-cuenta-superior-a/{cantidad}:
+    get:
+      tags:
+        - Clientes
+      description: Devuelve la lista de clientes cuya suma de sus cuentas es estrictamente mayor a la cantidad especificada.
+      summary: Obtiene clientes cuya suma de cuentas > cantidad.
+      operationId: obtenerClientesSuperanCantidad
+      parameters:
+        - name: cantidad
+          in: path
+          required: true
+          description: Monto mínimo para filtrar. Se asume
+          schema:
+            type: number
+            format: double
+            minimum: 0
+          example: 1000
+      responses:
+        '200':
+          description: Lista de clientes filtrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClienteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /clientes/{dni}:
+    get:
+      tags:
+        - Clientes
+      description: Devuelve un cliente específico con todas sus cuentas bancarias.
+      summary: Obtiene cliente por DNI.
+      operationId: obtenerClientePorDNI
+      parameters:
+        - name: dni
+          in: path
+          required: true
+          description: DNI del cliente
+          schema:
+            type: string
+            pattern: '^[0-9]{8}[A-Z]$'
+            example: "11111111A"
+      responses:
+        '200':
+          description: Cliente encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClienteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /cuentas:
+    post:
+      tags:
+        - Cuentas
+      description: |
+        Crea una nueva cuenta bancaria.
+        - Si el cliente ya existe -> se asocia la nueva cuenta al cliente.
+        - Si el cliente no existe -> se crea automáticamente un nuevo cliente y se asocia la cuenta.
+      operationId: crearCuentaBancaria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuentaRequest'
+      responses:
+        '201':
+          description: Cuenta creada correctamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuentaResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /cuentas/{idCuenta}:
+    put:
+      tags:
+        - Cuentas
+      description: Actualiza el total total de una cuenta bancaria existente.
+      summary: Actualiza el total de la cuenta.
+      operationId: actualizarTotalCuenta
+      parameters:
+        - name: idCuenta
+          in: path
+          required: true
+          description: ID de la cuenta bancaria.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - total
+              properties:
+                total:
+                  type: number
+                  format: double
+                  minimum: 0
+                  description: Nuevo total de la cuenta.
+                  example: 180000
+      responses:
+        '200':
+          description: Total actualizado correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuentaResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+    ClienteResponse:
+      type: object
+      properties:
+        dni:
+          type: string
+          example: "11111111A"
+        nombre:
+          type: string
+          example: "Juan"
+        apellido1:
+          type: string
+          example: "Pérez"
+        apellido2:
+          type: string
+          example: "López"
+        fechaNacimiento:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          example: "1959-09-12"
+        cuentas:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuentaResponse'
+        totalCuentas:
+          type: number
+          format: double
+          description: Suma total de todas las cuentas del cliente.
+          example: 170000
+
+    CuentaRequest:
+      type: object
+      required:
+        - dniCliente
+        - tipoCuenta
+        - total
+      properties:
+        dniCliente:
+          type: string
+          pattern: '^[0-9]{8}[A-Z]$'
+          description: DNI del cliente asociado.
+          example: "11111111A"
+        tipoCuenta:
+          type: string
+          enum: [PREMIUM, NORMAL, JUNIOR]
+          description: Tipo de cuenta bancaria.
+          example: "NORMAL"
+        total:
+          type: number
+          format: double
+          minimum: 0
+          description: Salgo inicial de la cuenta bancaria.
+          example: 300
+
+    CuentaResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        dniCliente:
+          type: string
+          example: "11111111A"
+        tipoCuenta:
+          type: string
+          example: "NORMAL"
+        total:
+          type: number
+          format: double
+          example: 300
+
+  responses:
+
+    BadRequest:
+      description: Petición incorrecta (validación fallida).
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              status:
+                type: integer
+                example: 400
+              error:
+                type: string
+                example: "Bad Request"
+              message:
+                type: string
+                example: "El formato del DNI es inválido."
+              path:
+                type: string
+                example: "clientes/123"
+
+    NotFound:
+      description: Recurso no encontrado.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              status:
+                type: integer
+                example: 404
+              error:
+                type: string
+                example: "Not Found"
+              message:
+                type: string
+                example: "Cliente con DNI 99999999Z no encontrado"
+              path:
+                type: string
+                example: "/clientes/99999999Z"
+
+    InternalServerError:
+      description: Error interno del servidor
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              status:
+                type: integer
+                example: 500
+              error:
+                type: string
+                example: "Internal Server Error"
+              message:
+                type: string
+                example: "Error inesperado en la base de datos."
+              path:
+                type: string
+                example: "/clientes"
